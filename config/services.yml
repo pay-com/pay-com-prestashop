@@ -1,0 +1,11 @@
+# The back office controllers, as PrestaShop 8 and 9 take a module's controllers: public services.
+# Everything else the module wires itself (src/Services.php), the same in every controller.
+services:
+  _defaults:
+    public: true
+
+  PayCom\PrestaShop\Controller\Admin\ConfigurationController:
+    class: PayCom\PrestaShop\Controller\Admin\ConfigurationController
+
+  PayCom\PrestaShop\Controller\Admin\OrderController:
+    class: PayCom\PrestaShop\Controller\Admin\OrderController

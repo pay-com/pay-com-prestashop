@@ -1,0 +1,68 @@
+# The module's back office routes (src/Controller/Admin). Each checks the AdminPayDotComConfiguration
+# (or AdminOrders) permission itself, and every POST carries the page's CSRF token.
+pay_com_payments_configuration:
+  path: pay-com-payments/configuration
+  methods: [GET]
+  defaults:
+    _controller: 'PayCom\PrestaShop\Controller\Admin\ConfigurationController::indexAction'
+    _legacy_controller: AdminPayDotComConfiguration
+    _legacy_link: AdminPayDotComConfiguration
+
+pay_com_payments_settings_save:
+  path: pay-com-payments/configuration/settings
+  methods: [POST]
+  defaults:
+    _controller: 'PayCom\PrestaShop\Controller\Admin\ConfigurationController::saveSettingsAction'
+    _legacy_controller: AdminPayDotComConfiguration
+
+pay_com_payments_keys_save:
+  path: pay-com-payments/configuration/keys
+  methods: [POST]
+  defaults:
+    _controller: 'PayCom\PrestaShop\Controller\Admin\ConfigurationController::saveKeysAction'
+    _legacy_controller: AdminPayDotComConfiguration
+
+pay_com_payments_connect:
+  path: pay-com-payments/connect
+  methods: [POST]
+  defaults:
+    _controller: 'PayCom\PrestaShop\Controller\Admin\ConfigurationController::connectAction'
+    _legacy_controller: AdminPayDotComConfiguration
+
+pay_com_payments_connect_return:
+  path: pay-com-payments/connect/return
+  methods: [GET]
+  defaults:
+    _controller: 'PayCom\PrestaShop\Controller\Admin\ConfigurationController::connectReturnAction'
+    _legacy_controller: AdminPayDotComConfiguration
+
+pay_com_payments_disconnect:
+  path: pay-com-payments/disconnect
+  methods: [POST]
+  defaults:
+    _controller: 'PayCom\PrestaShop\Controller\Admin\ConfigurationController::disconnectAction'
+    _legacy_controller: AdminPayDotComConfiguration
+
+pay_com_payments_account_methods_refresh:
+  path: pay-com-payments/account-methods/refresh
+  methods: [POST]
+  defaults:
+    _controller: 'PayCom\PrestaShop\Controller\Admin\ConfigurationController::refreshAccountMethodsAction'
+    _legacy_controller: AdminPayDotComConfiguration
+
+pay_com_payments_apple_pay_register:
+  path: pay-com-payments/apple-pay/register
+  methods: [POST]
+  defaults:
+    _controller: 'PayCom\PrestaShop\Controller\Admin\ConfigurationController::registerApplePayAction'
+    _legacy_controller: AdminPayDotComConfiguration
+
+pay_com_payments_order_action:
+  path: pay-com-payments/order/{orderId}/{action}
+  methods: [POST]
+  requirements:
+    orderId: '\d+'
+    action: 'capture|void|accept|deny|refresh'
+  defaults:
+    _controller: 'PayCom\PrestaShop\Controller\Admin\OrderController::actionAction'
+    _legacy_controller: AdminOrders

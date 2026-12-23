@@ -1,0 +1,70 @@
+/* Pay.com on the payment step: the SDK's form, card fields and wallet buttons. */
+.pay-com-payment { margin: 0.5rem 0 1rem; }
+.pay-com-payment [hidden] { display: none !important; }
+.pay-com-saved-cards { border: 0; margin: 0 0 1rem; padding: 0; }
+.pay-com-saved-cards legend { font-size: 0.95rem; font-weight: 600; margin-bottom: 0.5rem; }
+.pay-com-saved-card { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.35rem; font-weight: normal; }
+.pay-com-saved-card small { color: #7a7a7a; }
+.pay-com-wallets:not(:empty) { margin-bottom: 1rem; }
+.pay-com-methods:not(:empty) { margin-bottom: 0.75rem; }
+.pay-com-card { margin-bottom: 0.5rem; }
+.pay-com-field { display: block; margin: 0 0 0.75rem; font-weight: normal; }
+.pay-com-field > span { display: block; margin-bottom: 0.25rem; font-size: 0.875rem; }
+/*
+ * A card input's box. Once the card fields mount it takes the border, corners, background and
+ * height of the theme's own input (.form-control); the frame inside draws the text with the
+ * theme's font, colour and padding. Until then, a box of the same kind.
+ */
+.pay-com-frame { border: 1px solid rgba(0, 0, 0, 0.25); border-radius: 0.25rem; background: #fff; box-sizing: border-box; overflow: hidden; }
+.pay-com-frame:empty { min-height: 2.5rem; }
+.pay-com-frame iframe { display: block; width: 100%; border: 0; }
+.pay-com-frame.pay-com-field--focused { box-shadow: 0 0 0 1px var(--pay-com-field-border-color, currentColor); }
+.pay-com-frame.pay-com-field--invalid { border-color: #dc3545 !important; }
+.pay-com-field-error { display: block; min-height: 0; margin-top: 0.25rem; color: #dc3545; font-size: 0.8125rem; }
+.pay-com-field-error:empty { display: none; }
+.pay-com-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.pay-com-loading { color: #7a7a7a; font-size: 0.875rem; }
+.pay-com-error { margin-top: 0.75rem; }
+.pay-com-express { margin: 0.75rem 0; }
+.pay-com-express:empty { display: none; }
+.pay-com-express-or { margin: 0.5rem 0 1rem; color: #7a7a7a; text-align: center; }
+
+/* The card fields' list of methods. */
+.pay-com-methods__list { list-style: none; margin: 0 0 0.5rem; padding: 0; }
+.pay-com-methods__item { margin: 0 0 0.35rem; }
+.pay-com-methods__label { display: flex; align-items: center; gap: 0.5rem; font-weight: normal; margin: 0; }
+.pay-com-methods__notice { margin: 0 0 0.5rem; color: #7a7a7a; font-size: 0.875rem; }
+.pay-com-wallets__button { margin: 0 0 0.5rem; }
+
+/*
+ * Each payment method as an option of its own: an option shows once the session offers its
+ * method (checkout.js takes pay-com-unavailable off its row). The card's option always shows.
+ */
+.pay-com-unavailable { display: none !important; }
+.pay-com-wallet-option { margin: 0.5rem 0; }
+.pay-com-method-notice { margin: 0.25rem 0; color: #7a7a7a; font-size: 0.875rem; }
+
+/*
+ * A payment method's own inputs (a BLIK code, a bank): labelled and spaced like the card fields;
+ * the inputs take the theme's own classes (.form-control, the theme's select class).
+ */
+.pay-com-method-fields-box:not(:empty) { margin: 0.5rem 0; }
+.pay-com-method-field { margin: 0 0 0.75rem; }
+.pay-com-method-field__label { display: block; margin: 0 0 0.25rem; font-size: 0.875rem; font-weight: normal; }
+.pay-com-method-field__input,
+.pay-com-method-field__select { display: block; box-sizing: border-box; width: 100%; }
+.pay-com-method-field__group { border: 0; margin: 0; padding: 0; min-width: 0; }
+.pay-com-method-field__group > legend { float: none; width: auto; padding: 0; line-height: inherit; }
+.pay-com-method-field__choice { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.35rem; font-weight: normal; cursor: pointer; }
+.pay-com-method-field__description { margin: 0.25rem 0 0; color: #7a7a7a; font-size: 0.8125rem; }
+.pay-com-method-field__error { margin: 0.25rem 0 0; color: #dc3545; font-size: 0.8125rem; }
+.pay-com-method-field__error:empty { display: none; }
+.pay-com-method-field--invalid .pay-com-method-field__input,
+.pay-com-method-field--invalid .pay-com-method-field__select { border-color: #dc3545 !important; }
+/* Method logos: an SVG has no size of its own, so each is set to a payment badge's height. */
+.pay-com-methods__logo,
+.payment-option label img[src*="/pay_com_payments/views/img/logos/"] { display: inline-block; width: auto; height: 24px; max-width: 80px; margin: 0 0.35em; vertical-align: middle; }
+
+/* A wallet is picked: its own button pays, so Place order steps aside. */
+.pay-com-wallet-picked #payment-confirmation,
+.pay-com-wallet-picked .js-payment-confirmation { display: none !important; }

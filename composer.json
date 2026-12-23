@@ -1,0 +1,24 @@
+{
+    "name": "pay-com/prestashop-payments",
+    "version": "1.0.0",
+    "description": "Pay.com payments for PrestaShop 8 and 9.",
+    "type": "prestashop-module",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.1",
+        "ext-json": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "PayCom\\PrestaShop\\": "src/"
+        },
+        "classmap": [
+            "pay_com_payments.php"
+        ]
+    },
+    "config": {
+        "prepend-autoloader": false,
+        "sort-packages": true,
+        "autoloader-suffix": "PayComPrestaShop"
+    }
+}

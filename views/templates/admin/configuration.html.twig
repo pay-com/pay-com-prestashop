@@ -1,0 +1,221 @@
+{#
+ # The module's back office page: account, keys, settings, the account's payment methods, Apple Pay
+ # domain, cron. Secrets are never shown: only their last four characters.
+ #}
+{% extends '@PrestaShop/Admin/layout.html.twig' %}
+
+{% block content %}
+<div class="pay-com-admin">
+  {% if group_context %}
+    <div class="alert alert-warning">Pick one shop, or all shops, in the shop selector to change Pay.com settings.</div>
+  {% endif %}
+  <p class="text-muted">Saved for: <strong>{{ scope_label }}</strong></p>
+  {% if no_key %}
+    <div class="alert alert-warning" id="pay-com-no-key">{{ no_key }}</div>
+  {% endif %}
+
+  <div class="card">
+    <h3 class="card-header">Pay.com account</h3>
+    <div class="card-body">
+      {% if connect_available %}
+        <p>Connect with Pay.com signs you in (with two-factor authentication) and gives this shop a key for each workspace you pick, live and sandbox. The shop then creates its webhook endpoint at Pay.com.</p>
+      {% endif %}
+      <table class="table">
+        <thead><tr><th>Environment</th><th>Account</th><th>Key</th><th>Webhook</th><th></th></tr></thead>
+        <tbody>
+        {% for environment, account in accounts %}
+          <tr>
+            <td><strong>{{ account.label }}</strong></td>
+            <td>
+              {% if account.source == 'connect' %}{{ account.merchant ?: 'Connected' }}{% elseif account.source == 'manual' %}Key entered by hand{% else %}<span class="text-muted">Not connected</span>{% endif %}
+              {% if account.inherited %}<br><small class="text-muted">Set for all shops</small>{% endif %}
+              {% if account.elsewhere %}<br><small class="text-danger">This key was set up on {{ account.key_site }}: this is a copy of that shop. Disconnecting here never revokes it.</small>{% endif %}
+              {% if account.unreadable %}<br><small class="text-danger">The saved key can't be read (the database came from another shop). {{ connect_available ? 'Connect again.' : 'Enter it again under API keys and webhook secrets.' }}</small>{% endif %}
+            </td>
+            <td>{% if account.key_hint %}…{{ account.key_hint }}{% endif %}</td>
+            <td>
+              {% if account.webhook_endpoint %}{{ account.webhook_endpoint }}{% elseif account.webhook_secret_hint %}Secret …{{ account.webhook_secret_hint }}{% else %}<span class="text-muted">None</span>{% endif %}
+              {% if account.previous_secret_until %}<br><small class="text-muted">The replaced secret verifies until {{ account.previous_secret_until|date('Y-m-d H:i') }}</small>{% endif %}
+            </td>
+            <td class="text-right">
+              {% if account.source %}
+                <form method="post" action="{{ path('pay_com_payments_disconnect') }}" class="d-inline">
+                  <input type="hidden" name="_csrf" value="{{ csrf_token(csrf) }}">
+                  <input type="hidden" name="environment" value="{{ environment }}">
+                  <button class="btn btn-outline-danger btn-sm" type="submit">Disconnect</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% if connect_available %}
+        <form method="post" action="{{ path('pay_com_payments_connect') }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token(csrf) }}">
+          <button class="btn btn-primary" type="submit" id="pay-com-connect">{{ accounts.sandbox.source or accounts.live.source ? 'Connect again' : 'Connect with Pay.com' }}</button>
+        </form>
+      {% else %}
+        <p class="text-muted">Enter your API keys below. In the Pay.com dashboard, send events to the webhook URL.</p>
+      {% endif %}
+      <p class="mt-3 text-muted">Webhook URL: <code>{{ webhook_url }}</code></p>
+    </div>
+  </div>
+
+  <div class="card mt-3">
+    <h3 class="card-header">API keys and webhook secrets{{ connect_available ? ' (instead of Connect)' }}</h3>
+    <div class="card-body">
+      {% for environment, account in accounts %}
+        <form method="post" action="{{ path('pay_com_payments_keys_save') }}" class="form-inline mb-2" autocomplete="off">
+          <input type="hidden" name="_csrf" value="{{ csrf_token(csrf) }}">
+          <input type="hidden" name="environment" value="{{ environment }}">
+          <strong class="mr-2" style="width:6rem">{{ account.label }}</strong>
+          <input class="form-control mr-2" type="password" name="api_key" placeholder="{{ account.key_hint ? '…' ~ account.key_hint : 'API key' }}" autocomplete="new-password">
+          <input class="form-control mr-2" type="password" name="webhook_secret" placeholder="{{ account.webhook_secret_hint ? '…' ~ account.webhook_secret_hint : 'Webhook signing secret' }}" autocomplete="new-password">
+          <button class="btn btn-outline-primary" type="submit">Save</button>
+        </form>
+      {% endfor %}
+      <p class="text-muted">A key is checked with Pay.com before it is saved. Empty fields keep what is saved.</p>
+    </div>
+  </div>
+
+  <form method="post" action="{{ path('pay_com_payments_settings_save') }}" class="card mt-3">
+    <h3 class="card-header">Settings</h3>
+    <div class="card-body">
+      <input type="hidden" name="_csrf" value="{{ csrf_token(csrf) }}">
+      <div class="form-group">
+        <label>Mode</label>
+        <select class="form-control" name="environment">
+          <option value="sandbox" {{ environment == 'sandbox' ? 'selected' }}>Sandbox (test payments)</option>
+          <option value="live" {{ environment == 'live' ? 'selected' }}>Live</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Capture</label>
+        <select class="form-control" name="PAY_COM_CAPTURE">
+          <option value="automatic" {{ values.PAY_COM_CAPTURE == 'automatic' ? 'selected' }}>Capture the payment when the order is placed</option>
+          <option value="manual" {{ values.PAY_COM_CAPTURE == 'manual' ? 'selected' }}>Authorize only: capture from the order page or when it ships</option>
+        </select>
+      </div>
+      <div class="checkbox"><label><input type="checkbox" name="PAY_COM_CAPTURE_ON_SHIPPING" value="1" {{ values.PAY_COM_CAPTURE_ON_SHIPPING == '1' ? 'checked' }}> Capture an authorized order when it is marked shipped</label></div>
+      <div class="form-group mt-2">
+        <label>Payment form</label>
+        <select class="form-control" name="PAY_COM_FORM">
+          <option value="fields" {{ values.PAY_COM_FORM == 'fields' ? 'selected' }}>Card fields in the checkout's own style, with your payment methods listed</option>
+          <option value="dropin" {{ values.PAY_COM_FORM == 'dropin' ? 'selected' }}>Pay.com's form (cards, wallets and local methods)</option>
+        </select>
+        <small class="form-text text-muted">If card fields can't be used, Pay.com's form shows instead. With card fields, methods that ask for extra details (a bank, a code) show those fields at checkout, and a method whose details the checkout can't ask for isn't listed.</small>
+      </div>
+      <div class="form-group">
+        <label>Payment methods at checkout</label>
+        <select class="form-control" name="PAY_COM_METHODS_LAYOUT">
+          <option value="separate" {{ values.PAY_COM_METHODS_LAYOUT == 'separate' ? 'selected' }}>Each payment method is its own option</option>
+          <option value="together" {{ values.PAY_COM_METHODS_LAYOUT == 'together' ? 'selected' }}>One option, with the payment methods listed inside it</option>
+        </select>
+        <small class="form-text text-muted">With card fields. Each method shows only when your Pay.com account offers it for the order, and methods without an option of their own show under "Other payment methods".</small>
+      </div>
+      <div class="form-group" id="pay-com-method-switches">
+        <label>Options at checkout</label>
+        <input type="hidden" name="methods_listed" value="{{ method_switches|keys|join(',') }}">
+        {% for type, switch in method_switches %}
+          <div class="checkbox"><label><input type="checkbox" name="methods_shown[]" value="{{ type }}" {{ switch.on ? 'checked' }}> {{ switch.name }}{% if not switch.offered %} <small class="text-muted">(no longer listed by your Pay.com account)</small>{% endif %}</label></div>
+        {% endfor %}
+        <small class="form-text text-muted">With each payment method as its own option: an unticked method never shows at checkout, not even under "Other payment methods". To take a method away everywhere, turn it off in the Pay.com dashboard and refresh "Your payment methods". The names are translated with the module's translations (International > Translations).</small>
+      </div>
+      <div class="checkbox"><label><input type="checkbox" name="PAY_COM_WALLETS_IN_LIST" value="1" {{ values.PAY_COM_WALLETS_IN_LIST == '1' ? 'checked' }}> Offer Apple Pay and Google Pay as payment methods</label></div>
+      <small class="form-text text-muted mb-2">With card fields. While a shopper has one picked, its button takes the place of Place order and pays with the details they entered at checkout.</small>
+      <div class="checkbox"><label><input type="checkbox" name="PAY_COM_SAVED_CARDS" value="1" {{ values.PAY_COM_SAVED_CARDS == '1' ? 'checked' }}> Signed-in customers can save cards</label></div>
+      <small class="form-text text-muted mb-2">With Pay.com's form, customers choose to save the card when they pay. Card fields don't ask, so they never save one: customers add cards in My account > Saved cards.</small>
+      <div class="checkbox"><label><input type="checkbox" name="PAY_COM_EXPRESS_PRODUCT" value="1" {{ values.PAY_COM_EXPRESS_PRODUCT == '1' ? 'checked' }}> Apple Pay and Google Pay on product pages</label></div>
+      <div class="checkbox"><label><input type="checkbox" name="PAY_COM_EXPRESS_CART" value="1" {{ values.PAY_COM_EXPRESS_CART == '1' ? 'checked' }}> Apple Pay and Google Pay on the cart page</label></div>
+      <div class="checkbox"><label><input type="checkbox" name="PAY_COM_EXPRESS_MODAL" value="1" {{ values.PAY_COM_EXPRESS_MODAL == '1' ? 'checked' }}> Apple Pay and Google Pay in the added-to-cart window</label></div>
+      <div class="checkbox"><label><input type="checkbox" name="PAY_COM_EXPRESS_CHECKOUT" value="1" {{ values.PAY_COM_EXPRESS_CHECKOUT == '1' ? 'checked' }}> Apple Pay and Google Pay buttons at the top of the checkout page</label></div>
+      <small class="form-text text-muted">On the checkout's first step, above the shopper's details: the wallet collects the email, phone and addresses, and the order is placed from them.</small>
+      <div class="form-group mt-2">
+        <label>Card option title</label>
+        <input class="form-control" type="text" name="PAY_COM_CARD_TITLE" value="{{ values.PAY_COM_CARD_TITLE }}" maxlength="128">
+        <small class="form-text text-muted">When each payment method is its own option.</small>
+      </div>
+      <div class="form-group">
+        <label>Payment option title</label>
+        <input class="form-control" type="text" name="PAY_COM_TITLE" value="{{ values.PAY_COM_TITLE }}" maxlength="128">
+        <small class="form-text text-muted">When the payment methods are listed in one option, or with Pay.com's form.</small>
+      </div>
+      <div class="form-group">
+        <label>Reference prefix (for a Pay.com account shared by several shops)</label>
+        <input class="form-control" type="text" name="PAY_COM_REFERENCE_PREFIX" value="{{ values.PAY_COM_REFERENCE_PREFIX }}" maxlength="16">
+      </div>
+      <div class="checkbox"><label><input type="checkbox" name="PAY_COM_DEBUG" value="1" {{ values.PAY_COM_DEBUG == '1' ? 'checked' }}> Debug log (var/logs/pay_com_payments-*.log, never card data or secrets)</label></div>
+    </div>
+    <div class="card-footer"><button class="btn btn-primary" type="submit">Save</button></div>
+  </form>
+
+  <div class="card mt-3" id="pay-com-account-methods">
+    <h3 class="card-header">Your payment methods</h3>
+    <div class="card-body">
+      {% if no_key %}
+        <p class="pay-com-status">{{ no_key }}</p>
+      {% elseif account_methods.types is null %}
+        <p class="pay-com-status">Not read from Pay.com yet. Until then, the methods other than the card, Apple Pay and Google Pay show under "Other payment methods".</p>
+      {% else %}
+        <p class="pay-com-status">
+          {% if account_methods.names is empty %}Your Pay.com account lists no payment methods.{% else %}Your Pay.com account offers {{ account_methods.names|join(', ') }}.{% endif %}
+          <small class="text-muted">Read {{ account_methods.read_at|date('Y-m-d H:i') }} ({{ account_methods.environment }}).</small>
+        </p>
+      {% endif %}
+      {% if account_methods.error %}
+        <p class="pay-com-status text-danger">The last refresh failed: {{ account_methods.error }} The list above is kept.</p>
+      {% endif %}
+      {% if not no_key %}
+        <form method="post" action="{{ path('pay_com_payments_account_methods_refresh') }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token(csrf) }}">
+          <button class="btn btn-outline-primary btn-sm" type="submit" id="pay-com-refresh-methods">Refresh</button>
+        </form>
+      {% endif %}
+      <p class="mt-2 text-muted">Each one gets a payment option of its own, which shows when Pay.com offers it for the order. Apple Pay and Google Pay show when your account has them set up. Change your methods in the Pay.com dashboard, then refresh here; the list is also read again once a day.</p>
+    </div>
+  </div>
+
+  {% if apple_pay %}
+  <div class="card mt-3">
+    <h3 class="card-header">Apple Pay domain</h3>
+    <div class="card-body">
+      <p>Apple Pay runs only on domains Apple verified for Pay.com. This shop serves the file at <code>{{ apple_pay.file_url }}</code>.</p>
+      {% if no_key %}<div class="alert alert-warning">{{ no_key }}</div>{% endif %}
+      {% for warning in apple_pay.warnings %}<div class="alert alert-warning">{{ warning }}</div>{% endfor %}
+      <table class="table">
+        <thead><tr><th>Environment</th><th>{{ apple_pay.domain }}</th><th></th></tr></thead>
+        <tbody>
+        {% for environment, status in apple_pay.environments %}
+          <tr>
+            <td>{{ status.label }}</td>
+            <td>{% if status.registered %}Registered{% elseif status.error %}<span class="text-danger">{{ status.error }}</span>{% elseif status.has_key %}Not registered{% else %}<span class="text-muted">No key</span>{% endif %}</td>
+            <td class="text-right">
+              {% if status.has_key and not status.registered %}
+                <form method="post" action="{{ path('pay_com_payments_apple_pay_register') }}">
+                  <input type="hidden" name="_csrf" value="{{ csrf_token(csrf) }}">
+                  <input type="hidden" name="environment" value="{{ environment }}">
+                  <button class="btn btn-outline-primary btn-sm" type="submit">Register domain</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="card mt-3">
+    <h3 class="card-header">Cron</h3>
+    <div class="card-body">
+      <p>Every minute or few, the shop processes webhooks that wait (failures wait ten minutes; early ones are retried) and checks unpaid and authorized orders with Pay.com. Without a cron it runs at most every five minutes on a storefront visit.</p>
+      <p>Last run: <strong>{{ cron.last_run ? cron.last_run|date('Y-m-d H:i') : 'never' }}</strong>{% if cron.late %} <span class="text-danger">(late)</span>{% endif %}</p>
+      <p>Either PrestaShop's "Cron tasks manager" module (it runs the module's actionCronJob), or a crontab line such as:</p>
+      <pre>* * * * * curl -fsS -X POST -H 'X-Pay-Com-Cron-Token: {{ cron.token }}' {{ cron.url }}</pre>
+      <p>or, on the server: <code>php {{ cron.cli }}</code>. The token goes in a header or the POST body, never in the URL.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
